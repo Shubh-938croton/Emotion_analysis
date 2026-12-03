@@ -1,11 +1,3 @@
-# import joblib
-# import streamlit as st
-
-# model = joblib.load("./lr_model_tf.pkl")
-# vectorizor = joblib.load("./vectorizer.pkl")
-
-# st.tile("😊 Emotion Detection")
-
 import streamlit as st
 import joblib
 import os
@@ -35,15 +27,28 @@ def load_model():
 model, vectorizor = load_model()
 
 # -------------------------------
+# Emotion Mapping
+# -------------------------------
+# IMPORTANT: Change this mapping if your training labels differ.
+emotion_map = {
+    0: "fear",
+    1: "sad",
+    2: "love",
+    3: "joy",
+    4: "suprise",
+    5: "anger"
+}
+
+# -------------------------------
 # Emotion Emojis
 # -------------------------------
 emojis = {
-    "joy": "😊",
-    "sadness": "😢",
-    "anger": "😡",
     "fear": "😨",
+    "sad": "😢",
     "love": "❤️",
-    "surprise": "😲"
+    "joy": "😊",
+    "suprise": "😲",
+    "anger": "😡"
 }
 
 # -------------------------------
@@ -74,17 +79,18 @@ if st.button("Detect Emotion", use_container_width=True):
 
     if user_input.strip():
 
-        # Apply the same preprocessing used during training here,
-        # if your training data was preprocessed separately.
-
         # Convert text into TF-IDF features
+        # Apply your training preprocessing first if needed.
         text_vector = vectorizor.transform([user_input])
 
         # Predict emotion
         prediction = model.predict(text_vector)[0]
 
-        # Get emotion label
-        emotion = str(prediction).lower()
+        # Convert numerical label into emotion name
+        if isinstance(prediction, (int, float)) or str(prediction).isdigit():
+            emotion = emotion_map.get(int(prediction), "unknown")
+        else:
+            emotion = str(prediction).lower()
 
         # Get corresponding emoji
         emoji = emojis.get(emotion, "🤔")
@@ -99,21 +105,30 @@ if st.button("Detect Emotion", use_container_width=True):
 
             probabilities = model.predict_proba(text_vector)[0]
 
-            confidence = max(probabilities) * 100
+            # Probability of predicted class
+            class_index = list(model.classes_).index(prediction)
+            confidence = float(probabilities[class_index]) * 100
 
             st.write(f"**Model Confidence:** {confidence:.2f}%")
 
-            st.progress(int(confidence))
+            st.progress(min(max(int(confidence), 0), 100))
 
             # -------------------------------
             # Emotion Probabilities
             # -------------------------------
             st.subheader("Emotion Probabilities")
 
-            emotion_probs = {
-                str(label): float(prob)
-                for label, prob in zip(model.classes_, probabilities)
-            }
+            emotion_probs = {}
+
+            for label, prob in zip(model.classes_, probabilities):
+
+                # Convert numerical labels into emotion names
+                if str(label).isdigit():
+                    emotion_name = emotion_map.get(int(label), str(label))
+                else:
+                    emotion_name = str(label).lower()
+
+                emotion_probs[emotion_name.capitalize()] = float(prob)
 
             st.bar_chart(emotion_probs)
 
@@ -126,4 +141,3 @@ if st.button("Detect Emotion", use_container_width=True):
 st.divider()
 
 st.caption("Built with Python, Scikit-learn, NLP & Streamlit")
-
